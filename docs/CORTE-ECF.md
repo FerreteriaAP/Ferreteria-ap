@@ -21,7 +21,9 @@ Ya probado: E32 y E31 aceptados en TesteCF, "Sin comprobante", impresión carta 
 | E32 | 6005778030 | E320000000001 | E320000001000 | N/A (se registra 2027-12-31) |
 | E34 | 6005778037 | E340000000001 | E340000000050 | N/A (se registra 2027-12-31) |
 
-Comandos para el día del corte (si GTI no usó números, `--siguiente` no hace falta):
+Isai confirmó el 2026-11-30 que nunca facturó con GTI: **se empieza desde el número 1**.
+
+Comandos para el día del corte:
 ```powershell
 & $py -m conector secuencia-agregar --ambiente produccion --tipo 31 --autorizacion 6005778022 --desde 1 --hasta 150 --vencimiento 2027-12-31
 & $py -m conector secuencia-agregar --ambiente produccion --tipo 32 --autorizacion 6005778030 --desde 1 --hasta 1000 --vencimiento 2027-12-31
