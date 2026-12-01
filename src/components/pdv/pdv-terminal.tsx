@@ -595,14 +595,12 @@ export function PDVTerminal({ turnoId, consumidorFinal, topProductos, puedeEdita
                 )}
               </div>
 
+              <span className={cn("relative shrink-0", ecfActivo && sinComprobante && "opacity-40")}>
               <select
                 value={tipoNcf}
                 onChange={e => setTipoNcf(e.target.value as typeof tipoNcf)}
                 disabled={ecfActivo && sinComprobante}
-                className={cn(
-                  "h-9 rounded-lg border bg-background px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring shrink-0",
-                  ecfActivo && sinComprobante && "opacity-40"
-                )}
+                className="h-9 appearance-none rounded-lg border bg-background pl-2.5 pr-8 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 {ecfActivo ? (
                   <>
@@ -618,6 +616,12 @@ export function PDVTerminal({ turnoId, consumidorFinal, topProductos, puedeEdita
                   </>
                 )}
               </select>
+                {/* Flecha propia: la nativa del navegador queda pegada al borde */}
+                <svg aria-hidden="true" viewBox="0 0 16 16" className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 opacity-70"
+                  fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 6l4 4 4-4" />
+                </svg>
+              </span>
               {ecfActivo && (
                 <input
                   type="checkbox"
