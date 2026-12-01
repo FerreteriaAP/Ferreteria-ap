@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { emitirEcfNotaCredito, emitirEcfVenta, reemitirEcf, reintentarEcf, sincronizarEcf } from "@/actions/ecf";
+import { emitirEcfNotaCredito, reemitirEcf, reintentarEcf, sincronizarEcf } from "@/actions/ecf";
 
 const BTN = "text-xs font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-50";
 
@@ -23,9 +23,13 @@ export function EcfAcciones({ tipo, id, encf, estado }: {
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex flex-wrap gap-2">
-        {!encf && (
+        {/* Factura sin e-CF: se emite desde la factura, eligiendo E31/E32 */}
+        {!encf && tipo === "venta" && (
+          <a className={BTN} href={`/ventas/${id}`}>Abrir factura para emitir</a>
+        )}
+        {!encf && tipo === "nc" && (
           <button className={BTN} disabled={pending}
-            onClick={() => run(() => (tipo === "venta" ? emitirEcfVenta(id) : emitirEcfNotaCredito(id)))}>
+            onClick={() => run(() => emitirEcfNotaCredito(id))}>
             Emitir e-CF
           </button>
         )}

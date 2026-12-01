@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { emitirEcfVenta, reemitirEcf, reintentarEcf } from "@/actions/ecf";
+import { reemitirEcf, reintentarEcf } from "@/actions/ecf";
 
 const LABEL: Record<string, string> = {
   firmado: "Firmado (enviando a la DGII)",
@@ -63,11 +63,6 @@ export function EcfEstadoCard({ ventaId, ecf }: {
       )}
       {msg && <p className="text-xs" style={{ color: "#dc2626" }}>{msg}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
-        {!ecf.ecfEncf && (
-          <button className={btn} disabled={pending} onClick={() => accion(() => emitirEcfVenta(ventaId))}>
-            {pending ? "…" : "Emitir e-CF"}
-          </button>
-        )}
         {ecf.ecfEncf && (ecf.ecfEstado === "pendiente_envio" || ecf.ecfEstado === "verificar") && (
           <button className={btn} disabled={pending}
             onClick={() => {

@@ -213,6 +213,8 @@ Acordado con el contador: una factura hecha **Sin comprobante** funciona como pr
   - lleva el siguiente e-NCF de la secuencia y la fecha de ese día;
   - la forma de pago sale de lo cobrado; lo que falta va como crédito, con fecha límite nunca anterior a la de emisión;
   - E31 se sugiere si el cliente tiene RNC.
+- **Facturas viejas:** muchas tienen B02/B01 guardado pero nunca llevaron número (más de 2,000 antes del corte). Desde el 1 dic cuentan igual que las "Sin comprobante": el tipo guardado se ignora y siempre se elige E31/E32 al emitir. Se sugiere E31 si el cliente está como B01 o tiene RNC. Se quitó el viejo botón "Emitir e-CF", que usaba el tipo guardado: así salió la FAC/2026/2090 de Italtop como E32 cuando era E31. Isai la deja así.
+- **Pendiente de Isai:** muchos clientes están como B02 pero son B01. Hay que completar sus datos y RNC.
 - **Validaciones:**
   - antes de emitir (p. ej. E31 sin RNC): si fallan, la factura queda igual;
   - en el estado de cuenta, si no se puede emitir, tampoco se registra el cobro.

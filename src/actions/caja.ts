@@ -1167,7 +1167,7 @@ export async function buscarCxCPorFactura(q: string) {
  fechaVencimiento: true,
  estado: true,
  venta: { select: { id: true, numero: true, tipo: true, tipoNcf: true, ncf: true, ecfEncf: true } },
- cliente: { select: { nombre: true, rnc: true } },
+ cliente: { select: { nombre: true, rnc: true, tipoComprobante: true } },
  },
  orderBy: { fechaVencimiento: "asc" },
  take: 10,
@@ -1175,7 +1175,7 @@ export async function buscarCxCPorFactura(q: string) {
  ...c,
  // Factura "Sin comprobante" (pro-forma): al cobrarla se le puede emitir el e-CF
  proforma: ecfActivo() && !!c.venta && esProforma(c.venta),
- tipoSugerido: tipoSugerido(c.cliente.rnc),
+ tipoSugerido: tipoSugerido(c.cliente),
  })));
 }
 

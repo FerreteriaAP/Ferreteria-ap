@@ -9,7 +9,12 @@ import type { TipoComprobanteProforma } from "@/lib/proforma";
  * Factura hecha "Sin comprobante" (pro-forma): permite emitirle el e-CF cuando el
  * cliente paga o avisa que va a pagar. Toma el siguiente e-NCF y la fecha de hoy.
  */
-export function ProformaCard({ ventaId, tipoInicial }: { ventaId: string; tipoInicial: TipoComprobanteProforma }) {
+export function ProformaCard({ ventaId, tipoInicial, error: errorGuardado }: {
+  ventaId: string;
+  tipoInicial: TipoComprobanteProforma;
+  /** Último error al intentar emitir (p. ej. conector caído). */
+  error?: string | null;
+}) {
   const router = useRouter();
   const [tipo, setTipo] = useState<TipoComprobanteProforma>(tipoInicial);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +37,7 @@ export function ProformaCard({ ventaId, tipoInicial }: { ventaId: string; tipoIn
       style={{ backgroundColor: "color-mix(in oklch, #f59e0b 6%, var(--card))", borderColor: "color-mix(in oklch, #f59e0b 30%, var(--border))" }}
     >
       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--muted-foreground)" }}>Comprobante fiscal</p>
-      <p className="text-xs font-semibold" style={{ color: "#d97706" }}>Sin comprobante (pro-forma): no se ha reportado a la DGII.</p>
+      <p className="text-xs font-semibold" style={{ color: "#d97706" }}>Sin comprobante: no se ha reportado a la DGII.</p>
       <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>
         Cuando el cliente pague o avise que va a pagar, emite el comprobante aquí o al registrar el cobro.
       </p>
@@ -54,7 +59,7 @@ export function ProformaCard({ ventaId, tipoInicial }: { ventaId: string; tipoIn
           {pending ? "Emitiendo…" : "Emitir comprobante"}
         </button>
       </div>
-      {error && <p className="text-xs" style={{ color: "#dc2626" }}>{error}</p>}
+      {(error ?? errorGuardado) && <p className="text-xs" style={{ color: "#dc2626" }}>{error ?? errorGuardado}</p>}
     </div>
   );
 }

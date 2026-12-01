@@ -19,20 +19,6 @@ function refrescar(tipo: "venta" | "nc", id: string) {
   if (tipo === "venta") revalidatePath(`/ventas/${id}`);
 }
 
-/** Botón "Emitir e-CF" para una factura que quedó sin comprobante (conector caído, datos). */
-export async function emitirEcfVenta(ventaId: string) {
-  if (!(await sesion())) return { error: "No autorizado" };
-  if (!ecfActivo()) return { error: "La facturación electrónica no está activa" };
-  const v = await prisma.venta.findUnique({ where: { id: ventaId }, select: { tipo: true, ecfEncf: true } });
-  if (!v || v.tipo !== "FACTURADA") return { error: "Solo se emite e-CF de facturas" };
-  if (v.ecfEncf) return { error: "Esta factura ya tiene e-CF" };
-  // Si ya hubo cobros (p. ej. una pro-forma que falló al emitirse), el e-CF refleja lo cobrado.
-  const conPagos = await prisma.pagoVenta.count({ where: { ventaId } });
-  const r = await emitirVenta(ventaId, conPagos ? { formas: await formasDesdePagos(ventaId) } : {});
-  refrescar("venta", ventaId);
-  return r;
-}
-
 // ── Facturas "Sin comprobante" (pro-forma) ────────────────────────────────────
 // Una factura hecha sin comprobante funciona como pro-forma: entra a CxC pero no
 // se reporta a la DGII. Cuando el cliente paga (o avisa que va a pagar) se le
@@ -54,9 +40,9 @@ async function emitirUnaProforma(ventaId: string, tipoNcf: TipoComprobanteProfor
   const pre = await documentoDesdeVenta(ventaId, { tipoNcf, formas });
   if ("error" in pre) return { error: `${v.numero}: ${pre.error}` };
 
-  // Se marca el tipo solo si sigue sin comprobante (evita doble emisión con dos clics a la vez).
+  // Se guarda el tipo elegido solo si sigue sin comprobante.
   const marcada = await prisma.venta.updateMany({
-    where: { id: ventaId, tipoNcf: null, ncf: null, ecfEncf: null },
+    where: { id: ventaId, ecfEncf: null, OR: [{ ncf: null }, { ncf: "" }] },
     data: { tipoNcf, ecfError: null },
   });
   if (marcada.count === 0) return { error: `${v.numero} ya tiene comprobante` };

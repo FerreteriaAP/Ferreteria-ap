@@ -535,12 +535,12 @@ export default async function VentaPage({ params, searchParams }: PageProps) {
           </div>
 
           {/* e-CF: estado y acciones (emitir, reintentar, reemitir) */}
-          {venta.tipo === "FACTURADA" && (venta.ecfEncf || venta.ecfError || (ecfActivo() && venta.tipoNcf)) && (
+          {venta.tipo === "FACTURADA" && venta.ecfEncf && (
             <EcfEstadoCard ventaId={id} ecf={venta} />
           )}
-          {/* Factura sin comprobante (pro-forma): emitir el e-CF al cobrar */}
+          {/* Factura sin comprobante: se emite eligiendo E31/E32 (nunca con el tipo guardado) */}
           {ecfActivo() && esProforma(venta) && (
-            <ProformaCard ventaId={id} tipoInicial={tipoSugerido(venta.cliente.rnc)} />
+            <ProformaCard ventaId={id} tipoInicial={tipoSugerido(venta.cliente)} error={venta.ecfError} />
           )}
 
           {/* Acciones del flujo */}

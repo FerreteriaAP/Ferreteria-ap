@@ -150,7 +150,7 @@ export async function getCxCPorCliente(opts: {
  const cxcs = await prisma.cuentaPorCobrar.findMany({
  where,
  include: {
- cliente: { select: { id: true, nombre: true, rnc: true } },
+ cliente: { select: { id: true, nombre: true, rnc: true, tipoComprobante: true } },
  venta: { select: { id: true, numero: true, fechaEmision: true, ncf: true, tipo: true, tipoNcf: true, ecfEncf: true } },
  },
  orderBy: { fechaVencimiento: "asc" },
@@ -209,7 +209,7 @@ export async function getCxCPorCliente(opts: {
  fechaEmision: c.venta?.fechaEmision ?? null,
  ncf: c.ncf ?? c.venta?.ncf ?? null,
  proforma: ecfActivo() && !!c.venta && esProforma(c.venta),
- tipoSugerido: tipoSugerido(c.cliente.rnc),
+ tipoSugerido: tipoSugerido(c.cliente),
  estado: c.estado,
  diasVencida: dias,
  diasRestantes,
@@ -718,6 +718,7 @@ export async function getEstadoCuenta(clienteId: string, incluirPagadas = false)
  telefono: true,
  telefonoAlt: true,
  email: true,
+ tipoComprobante: true,
  credito: true,
  limiteCredito: true,
  saldoFavor: true,
@@ -788,7 +789,7 @@ export async function getEstadoCuenta(clienteId: string, incluirPagadas = false)
  tipoNcf: c.venta?.tipoNcf ?? null,
  // Factura "Sin comprobante" (pro-forma): al cobrarla se le puede emitir el e-CF
  proforma: ecfActivo() && !!c.venta && esProforma(c.venta),
- tipoSugerido: tipoSugerido(cliente.rnc),
+ tipoSugerido: tipoSugerido(cliente),
  fechaFactura: c.venta?.createdAt ?? c.fechaEmision,
  fechaEmision: c.fechaEmision,
  fechaVencimiento: c.fechaVencimiento,
