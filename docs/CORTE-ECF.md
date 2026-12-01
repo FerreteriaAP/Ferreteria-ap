@@ -13,12 +13,21 @@ Ya probado: E32 y E31 aceptados en TesteCF, "Sin comprobante", impresión carta 
 
 ## 2. Datos que Isai busca en la OFV
 
-**Rangos autorizados (según Isai, 2026-11-30):**
-- **E31:** 150 números.
-- **E32:** 1,000 números.
-- **E34:** 50 números.
+**Rangos autorizados (solicitud OFV 6010156398, aprobada el 16/11/2026):**
 
-Faltan, por cada rango, el número de autorización y la fecha de vencimiento. También hay que confirmar si GTI ya usó alguno.
+| Tipo | No. autorización | Desde | Hasta | Vence |
+|---|---|---|---|---|
+| E31 | 6005778022 | E310000000001 | E310000000150 | 2027-12-31 |
+| E32 | 6005778030 | E320000000001 | E320000001000 | N/A (se registra 2027-12-31) |
+| E34 | 6005778037 | E340000000001 | E340000000050 | N/A (se registra 2027-12-31) |
+
+Comandos para el día del corte (si GTI no usó números, `--siguiente` no hace falta):
+```powershell
+& $py -m conector secuencia-agregar --ambiente produccion --tipo 31 --autorizacion 6005778022 --desde 1 --hasta 150 --vencimiento 2027-12-31
+& $py -m conector secuencia-agregar --ambiente produccion --tipo 32 --autorizacion 6005778030 --desde 1 --hasta 1000 --vencimiento 2027-12-31
+& $py -m conector secuencia-agregar --ambiente produccion --tipo 34 --autorizacion 6005778037 --desde 1 --hasta 50 --vencimiento 2027-12-31
+```
+Si la primera factura real da error **1209** ("secuencia ya utilizada"), GTI ya había usado números. En ese caso se avanza la secuencia y se reemite.
 - [ ] **Rangos de producción autorizados** E31, E32 y E34: número de autorización, desde, hasta y vencimiento.
   - ⚠️ Según las notas, **E32 solo llega a 500**: se acaba rápido. Pedir un rango más grande antes del corte.
 - [ ] Confirmar con GTI o en la OFV si **ya se usó algún número**. Si sí, el conector arranca desde el siguiente (`--siguiente`).
