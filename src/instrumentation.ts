@@ -10,6 +10,16 @@ export async function register() {
       cleanupCotizacionesVencidas().catch(console.error);
     }, 24 * 60 * 60 * 1000);
 
+    // Impuestos mensuales: TSS e Infotep se registran solos el día 5 (pagados);
+    // ISR y Anticipo quedan pendientes con su monto. Al arrancar y cada 6 horas.
+    const { asegurarImpuestosMensuales } = await import("./lib/impuestos-auto");
+    const correrImpuestos = () =>
+      asegurarImpuestosMensuales()
+        .then((c) => { if (c.length) console.log("[impuestos] registrados:", c.join(", ")); })
+        .catch((e) => console.error("[impuestos]", e));
+    correrImpuestos();
+    setInterval(correrImpuestos, 6 * 60 * 60 * 1000);
+
     // e-CF: cada 3 minutos, actualizar el estado de los comprobantes que la DGII
     // todavía procesa (en_proceso, pendiente_envio, etc.). Solo con ECF_ACTIVO=true.
     if (process.env.ECF_ACTIVO === "true") {

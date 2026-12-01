@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { impuestosPagadosPorMes } from "@/lib/impuestos-auto";
 import { revalidatePath } from "next/cache";
 import { fechaInputRD } from "@/lib/fechas";
 
@@ -94,7 +95,8 @@ export async function getResumenContable() {
 
  const ventasMes = Number(ventasMesAgg._sum.total ?? 0);
  const ventasAnterior = Number(ventasAnteriorAgg._sum.total ?? 0);
- const gastosMes = Number(gastosMesAgg._sum.monto ?? 0);
+ const impuestosMes = (await impuestosPagadosPorMes(año)).get(mes) ?? 0;
+ const gastosMes = Number(gastosMesAgg._sum.monto ?? 0) + impuestosMes;
  const itbisCobrado = Number(itbisVentasAgg._sum.itbis ?? 0);
  const itbisPagado = Number(itbisComprasAgg._sum.itbis ?? 0);
 
@@ -433,6 +435,8 @@ export async function getResumenMensualPL(año: number) {
  `;
 
  const totalGastosFijos = Number(gastosFijos[0]?.total ?? 0);
+ // TSS, Infotep, ISR y Anticipo marcados como pagados (Contabilidad → Impuestos)
+ const impuestosPorMes = await impuestosPagadosPorMes(año);
 
  // Agrupar gastos por mes usando hora local (getMonth() usa tz del proceso = UTC-4 en producción RD)
  // Esto es consistente con inicioMes/finMes y con getResumenGastos
@@ -463,6 +467,9 @@ export async function getResumenMensualPL(año: number) {
  // Nómina del mes
  gastos += Number(nr?.nomina ?? 0);
 
+ // Impuestos pagados del mes (TSS, Infotep, ISR, Anticipo)
+ gastos += impuestosPorMes.get(m) ?? 0;
+
  // Gastos fijos: se proyectan a partir del día 10 de cada mes
  // - Meses pasados completos: siempre se incluyen
  // - Mes actual: solo si ya pasó el día 10
@@ -483,6 +490,7 @@ export async function getResumenMensualPL(año: number) {
  cogs,
  gastos,
  gastosModulo, // desglose para reportes
+ impuestos: esAgosto2026 ? 0 : (impuestosPorMes.get(m) ?? 0),
  gananciaBruta,
  gananciaNeta,
  margenBruto: ventas > 0 ? (gananciaBruta / ventas) * 100 : 0,
