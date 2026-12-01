@@ -12,6 +12,13 @@
 Ya probado: E32 y E31 aceptados en TesteCF, "Sin comprobante", impresión carta y ticket, recuperación con "Emitir e-CF" cuando el conector no responde.
 
 ## 2. Datos que Isai busca en la OFV
+
+**Rangos autorizados (según Isai, 2026-11-30):**
+- **E31:** 150 números.
+- **E32:** 1,000 números.
+- **E34:** 50 números.
+
+Faltan, por cada rango, el número de autorización y la fecha de vencimiento. También hay que confirmar si GTI ya usó alguno.
 - [ ] **Rangos de producción autorizados** E31, E32 y E34: número de autorización, desde, hasta y vencimiento.
   - ⚠️ Según las notas, **E32 solo llega a 500**: se acaba rápido. Pedir un rango más grande antes del corte.
 - [ ] Confirmar con GTI o en la OFV si **ya se usó algún número**. Si sí, el conector arranca desde el siguiente (`--siguiente`).
