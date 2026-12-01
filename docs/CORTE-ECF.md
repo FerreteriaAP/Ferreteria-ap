@@ -4,8 +4,8 @@
 > Rama: `feat/ecf-krp`. Detalles técnicos en `docs/ESTADO.md` y en `CORTE.md` / `INSTALACION.md` del paquete del conector KRP.
 
 ## 1. Pruebas que faltan (en la Mac, ambiente de pruebas)
-- [ ] Escanear los QR del **E31** y del **E32**: la DGII debe decir **Aceptado**.
-- [ ] **Nota de crédito E34** sobre la factura de Consultora Kolmen (FAC/2026/0362, E310000000002).
+- [x] Escanear los QR del **E31** y del **E32** (2026-11-30: todos Aceptado en la DGII): la DGII debe decir **Aceptado**.
+- [x] ~~Nota de crédito E34~~: Isai decidió no probarla (2026-11-30). Si falla, la nota se crea igual en el sistema y queda en Impuestos → e-CF para emitirla.
 - [ ] Descargar el **606 y el 607** de noviembre (TXT y Excel) y validar el TXT del 606 con la **herramienta de pre-validación de la DGII**.
 - [ ] Reimprimir la factura carta (QR compacto a la izquierda) y una factura con 15 a 20 artículos.
 
