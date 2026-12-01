@@ -1492,6 +1492,7 @@ export type VDPDetalle = {
   subtotal: number;
   itbis: number;
   costo: number | null; // costoAlVender ?? costoPromedio
+  costoActual: number | null; // costo de hoy del producto (último de compra; si no hay, promedio). Solo para comparar.
 };
 
 export type VDPVenta = {
@@ -1544,6 +1545,11 @@ function mapVentaToVDP(venta: {
       itbis: Number(d.itbis),
       costo: d.costoAlVender
         ? Number(d.costoAlVender)
+        : d.producto.costoPromedio
+        ? Number(d.producto.costoPromedio)
+        : null,
+      costoActual: d.producto.costoUltimo
+        ? Number(d.producto.costoUltimo)
         : d.producto.costoPromedio
         ? Number(d.producto.costoPromedio)
         : null,

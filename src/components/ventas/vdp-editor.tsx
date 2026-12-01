@@ -54,6 +54,9 @@ export function VDPEditor({
   const [isPending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Comparar con el costo de hoy: solo se muestra, no cambia el costo guardado del documento
+  const [comparar, setComparar] = useState(false);
+  const [refrescando, startRefresco] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handleCancel() {
@@ -98,8 +101,25 @@ export function VDPEditor({
     if (costeLine !== null) totalCosto += costeLine;
     totalVenta += total;
     if (costeLine !== null) totalGanancia += total - costeLine;
-    return { d, pf, subtotal, itbis, total, g, costoUnit, costeLine };
+    // Comparación con el costo actual
+    const costoActualUnit = d.costoActual !== null ? costoConItbis(d.costoActual) : null;
+    const gActual = ganancia(pf, d.costoActual);
+    const variacion =
+      d.costo && d.costoActual !== null ? ((d.costoActual - d.costo) / d.costo) * 100 : null;
+    return { d, pf, subtotal, itbis, total, g, costoUnit, costeLine, costoActualUnit, gActual, variacion };
   });
+  const conCostoActual = filas.filter((f) => f.costoActualUnit !== null);
+  const totalCostoActual = conCostoActual.reduce((s, f) => s + f.costoActualUnit! * f.d.cantidad, 0);
+  const totalGananciaActual = conCostoActual.reduce((s, f) => s + f.total - f.costoActualUnit! * f.d.cantidad, 0);
+  const lineasConCambio = filas.filter((f) => f.variacion !== null && Math.abs(f.variacion) >= 0.05).length;
+  const totalGananciaActualPct =
+    totalCostoActual > 0 ? (totalGananciaActual / totalCostoActual) * 100 : null;
+
+  function toggleComparar() {
+    if (comparar) { setComparar(false); return; }
+    // Trae los costos de hoy del servidor antes de mostrar la comparación
+    startRefresco(() => { router.refresh(); setComparar(true); });
+  }
 
   const totalGananciaPct =
     totalCosto > 0 ? ((totalGanancia / totalCosto) * 100) : null;
@@ -150,6 +170,14 @@ export function VDPEditor({
             </span>
           )}
           <button
+            onClick={toggleComparar}
+            disabled={refrescando}
+            className="rounded border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
+            style={comparar ? { borderColor: "#3b82f6", color: "#3b82f6" } : undefined}
+          >
+            {refrescando ? "Cargando costos…" : comparar ? "Ocultar costo actual" : "Comparar con costo actual"}
+          </button>
+          <button
             onClick={handleCancel}
             disabled={isPending}
             className="rounded border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
@@ -180,16 +208,18 @@ export function VDPEditor({
                 <th className="px-3 py-2.5 text-left">Producto</th>
                 <th className="px-3 py-2.5 text-center">Cant.</th>
                 <th className="px-3 py-2.5 text-right">Costo</th>
+                {comparar && <th className="px-3 py-2.5 text-right" style={{ color: "#60a5fa" }}>Costo actual</th>}
                 <th className="px-3 py-2.5 text-right">Precio actual</th>
                 <th className="px-3 py-2.5 text-right" style={{ color: "#F47717" }}>
                   Precio nuevo
                 </th>
                 <th className="px-3 py-2.5 text-center">% Ganancia</th>
+                {comparar && <th className="px-3 py-2.5 text-center" style={{ color: "#60a5fa" }}>% Gan. actual</th>}
                 <th className="px-3 py-2.5 text-right">Total</th>
               </tr>
             </thead>
             <tbody>
-              {filas.map(({ d, pf, subtotal, itbis, total, g, costoUnit, costeLine }, i) => {
+              {filas.map(({ d, pf, total, g, costoUnit, costeLine, costoActualUnit, gActual, variacion }, i) => {
                 const changed =
                   Math.abs(pf - d.precioFinal) > 0.001;
                 const gColor =
@@ -244,6 +274,25 @@ export function VDPEditor({
                         <span className="text-xs italic">—</span>
                       )}
                     </td>
+                    {comparar && (
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {costoActualUnit !== null ? (
+                          <span>
+                            RD$ {DOP(costoActualUnit)}
+                            {variacion !== null && (
+                              <span
+                                className="block text-xs font-semibold"
+                                style={{ color: Math.abs(variacion) < 0.05 ? "var(--muted-foreground)" : variacion > 0 ? "#ef4444" : "#22c55e" }}
+                              >
+                                {Math.abs(variacion) < 0.05 ? "sin cambio" : `${variacion > 0 ? "▲ +" : "▼ "}${pct(variacion)}`}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-xs italic text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
                       RD$ {DOP(d.precioFinal)}
                     </td>
@@ -273,6 +322,13 @@ export function VDPEditor({
                     <td className={`px-3 py-2 text-center tabular-nums ${gColor}`}>
                       {g === null ? "—" : pct(g)}
                     </td>
+                    {comparar && (
+                      <td className={`px-3 py-2 text-center tabular-nums ${
+                        gActual === null ? "text-muted-foreground" : gActual < 0 ? "text-red-600 font-semibold" : gActual < 10 ? "text-amber-600 font-semibold" : "text-green-600 font-semibold"
+                      }`}>
+                        {gActual === null ? "—" : pct(gActual)}
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-right tabular-nums">
                       <span className="font-medium">RD$ {DOP(total)}</span>
                     </td>
@@ -299,6 +355,11 @@ export function VDPEditor({
                     <span className="text-gray-400">—</span>
                   )}
                 </td>
+                {comparar && (
+                  <td className="px-3 py-3 text-right tabular-nums text-sm" style={{ color: "#93c5fd" }}>
+                    {totalCostoActual > 0 ? `RD$ ${DOP(totalCostoActual)}` : "—"}
+                  </td>
+                )}
                 <td className="px-3 py-3" />
                 <td className="px-3 py-3" />
                 <td className="px-3 py-3 text-center tabular-nums text-sm">
@@ -319,6 +380,11 @@ export function VDPEditor({
                     "—"
                   )}
                 </td>
+                {comparar && (
+                  <td className="px-3 py-3 text-center tabular-nums text-sm" style={{ color: "#93c5fd" }}>
+                    {totalGananciaActualPct !== null ? pct(totalGananciaActualPct) : "—"}
+                  </td>
+                )}
                 <td className="px-3 py-3 text-right tabular-nums">
                   <span className="font-bold text-base" style={{ color: "#F47717" }}>
                     RD$ {DOP(totalVenta)}
@@ -337,7 +403,7 @@ export function VDPEditor({
                     Ganancia bruta (precio – costo)
                   </td>
                   <td
-                    colSpan={5}
+                    colSpan={comparar ? 7 : 5}
                     className="px-3 py-2 text-right tabular-nums font-semibold text-sm"
                     style={{
                       color:
@@ -352,11 +418,31 @@ export function VDPEditor({
                   </td>
                 </tr>
               )}
+              {comparar && totalCostoActual > 0 && (
+                <tr style={{ background: "#111", borderTop: "1px solid #333" }}>
+                  <td colSpan={3} className="px-3 py-2 text-xs" style={{ color: "#93c5fd" }}>
+                    Ganancia bruta con el costo actual
+                  </td>
+                  <td colSpan={7} className="px-3 py-2 text-right tabular-nums font-semibold text-sm" style={{ color: "#93c5fd" }}>
+                    RD$ {DOP(totalGananciaActual)}
+                    <span className="ml-2 text-xs font-normal">
+                      (diferencia RD$ {DOP(totalGananciaActual - totalGanancia)})
+                    </span>
+                  </td>
+                </tr>
+              )}
             </tfoot>
           </table>
         </div>
       </div>
 
+      {comparar && (
+        <p className="text-sm" style={{ color: lineasConCambio ? "#f59e0b" : "var(--muted-foreground)" }}>
+          {lineasConCambio
+            ? `${lineasConCambio} producto${lineasConCambio !== 1 ? "s" : ""} con costo distinto al de hoy. Solo es una comparación: el costo del documento no cambia.`
+            : "Ningún producto cambió de costo. Solo es una comparación: el costo del documento no cambia."}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         * El <strong>Costo</strong> mostrado es costo del suplidor ×1.18 (con ITBIS). El{" "}
         <strong>% de ganancia</strong> = (Precio venta − Costo+ITBIS) ÷ Costo+ITBIS.
