@@ -197,6 +197,9 @@ export function PDVTerminal({ turnoId, consumidorFinal, topProductos, puedeEdita
     ...consumidorFinal, rnc: null, tipoComprobante: "B02", telefono: null, direcciones: [],
   });
   const [tipoNcf, setTipoNcf] = useState<"B01" | "B02" | "B14" | "B15" | "">("B02");
+  // Con e-CF: checkbox al lado del selector; marcado = venta sin comprobante fiscal
+  const [sinComprobante, setSinComprobante] = useState(false);
+  const ncfEfectivo = ecfActivo && sinComprobante ? "" : tipoNcf;
   // Con e-CF los tipos B se envían como su equivalente electrónico (B02→E32, B01→E31…)
   const etiquetaNcf = (t: string) =>
     !t ? "Sin NCF" : ecfActivo ? ({ B02: "E32", B01: "E31", B14: "E44", B15: "E45" } as Record<string, string>)[t] ?? t : t;
@@ -379,7 +382,7 @@ export function PDVTerminal({ turnoId, consumidorFinal, topProductos, puedeEdita
         : undefined;
       const notaFinal = [notas.trim(), notaAlerta].filter(Boolean).join(" | ") || undefined;
 
-      const res = await crearVentaPendiente({ clienteId: cliente.id, turnoId, tipoNcf: tipoNcf || null, lineas, direccionId, notas: notaFinal });
+      const res = await crearVentaPendiente({ clienteId: cliente.id, turnoId, tipoNcf: ncfEfectivo || null, lineas, direccionId, notas: notaFinal });
       if ("error" in res && res.error) { setError(res.error); return; }
       setEnviado(res.numero ?? null);
     });
@@ -554,11 +557,11 @@ export function PDVTerminal({ turnoId, consumidorFinal, topProductos, puedeEdita
                   <span className="flex-1 truncate font-medium">{cliente.nombre}</span>
                   <span className={cn(
                     "text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0",
-                    tipoNcf === "B01" ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300" :
-                    tipoNcf === "B14" ? "bg-purple-100 dark:bg-purple-900/40 text-purple-700" :
-                    tipoNcf === "" ? "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400" :
+                    ncfEfectivo === "B01" ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300" :
+                    ncfEfectivo === "B14" ? "bg-purple-100 dark:bg-purple-900/40 text-purple-700" :
+                    ncfEfectivo === "" ? "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400" :
                     "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
-                  )}>{etiquetaNcf(tipoNcf)}</span>
+                  )}>{etiquetaNcf(ncfEfectivo)}</span>
                 </button>
 
                 {showClienteSearch && (
@@ -595,13 +598,16 @@ export function PDVTerminal({ turnoId, consumidorFinal, topProductos, puedeEdita
               <select
                 value={tipoNcf}
                 onChange={e => setTipoNcf(e.target.value as typeof tipoNcf)}
-                className="h-9 rounded-lg border bg-background px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring shrink-0"
+                disabled={ecfActivo && sinComprobante}
+                className={cn(
+                  "h-9 rounded-lg border bg-background px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring shrink-0",
+                  ecfActivo && sinComprobante && "opacity-40"
+                )}
               >
                 {ecfActivo ? (
                   <>
                     <option value="B02">E32 – Consumo</option>
                     <option value="B01">E31 – Crédito fiscal</option>
-                    <option value="">Sin comprobante</option>
                   </>
                 ) : (
                   <>
@@ -612,6 +618,16 @@ export function PDVTerminal({ turnoId, consumidorFinal, topProductos, puedeEdita
                   </>
                 )}
               </select>
+              {ecfActivo && (
+                <input
+                  type="checkbox"
+                  checked={sinComprobante}
+                  onChange={e => setSinComprobante(e.target.checked)}
+                  title="Sin comprobante"
+                  aria-label="Sin comprobante"
+                  className="h-5 w-5 shrink-0 cursor-pointer accent-orange-500"
+                />
+              )}
             </div>
 
             {cliente.id !== consumidorFinal.id && cliente.direcciones.length > 0 && (
