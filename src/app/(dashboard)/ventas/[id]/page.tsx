@@ -12,6 +12,8 @@ import { eliminarVenta } from "@/actions/ventas";
 import { AdminEditarDetalles } from "@/components/ventas/admin-editar-detalles";
 import { EcfEstadoCard } from "@/components/ventas/ecf-estado-card";
 import { ecfActivo } from "@/lib/ecf";
+import { ProformaCard } from "@/components/ventas/proforma-card";
+import { esProforma, tipoSugerido } from "@/lib/proforma";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -535,6 +537,10 @@ export default async function VentaPage({ params, searchParams }: PageProps) {
           {/* e-CF: estado y acciones (emitir, reintentar, reemitir) */}
           {venta.tipo === "FACTURADA" && (venta.ecfEncf || venta.ecfError || (ecfActivo() && venta.tipoNcf)) && (
             <EcfEstadoCard ventaId={id} ecf={venta} />
+          )}
+          {/* Factura sin comprobante (pro-forma): emitir el e-CF al cobrar */}
+          {ecfActivo() && esProforma(venta) && (
+            <ProformaCard ventaId={id} tipoInicial={tipoSugerido(venta.cliente.rnc)} />
           )}
 
           {/* Acciones del flujo */}

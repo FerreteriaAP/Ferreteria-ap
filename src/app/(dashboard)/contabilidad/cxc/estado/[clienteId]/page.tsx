@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getEstadoCuenta } from "@/actions/contabilidad";
 import { PdfButton } from "@/components/contabilidad/pdf-button";
 import { CobrarCxcBtn } from "@/components/contabilidad/cobrar-cxc-btn";
+import { AvisoComprobante } from "@/components/ventas/aviso-comprobante";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Estado de cuenta" };
@@ -45,6 +46,7 @@ export default async function EstadoCuentaPage({ params, searchParams }: Props) 
 
   return (
     <div className="space-y-5">
+      <AvisoComprobante />
 
       {/* Navegación */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -245,6 +247,8 @@ export default async function EstadoCuentaPage({ params, searchParams }: Props) 
                           numero={f.numero}
                           saldo={f.saldo}
                           cliente={cliente.nombre}
+                          proforma={f.proforma}
+                          tipoSugerido={f.tipoSugerido}
                         />
                       )}
                     </td>

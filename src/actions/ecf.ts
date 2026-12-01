@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ecfActivo, ESTADOS_ATENCION, ESTADOS_EN_CURSO, saludECF } from "@/lib/ecf";
-import { emitirNotaCredito, emitirVenta, reemitir, reintentar, sincronizarPendientes } from "@/lib/ecf-servicio";
+import {
+  documentoDesdeVenta, emitirNotaCredito, emitirVenta, formasDesdePagos, reemitir, reintentar, sincronizarPendientes,
+} from "@/lib/ecf-servicio";
+import { esProforma, type TipoComprobanteProforma } from "@/lib/proforma";
 
 async function sesion() {
   const s = await auth();
@@ -23,9 +26,75 @@ export async function emitirEcfVenta(ventaId: string) {
   const v = await prisma.venta.findUnique({ where: { id: ventaId }, select: { tipo: true, ecfEncf: true } });
   if (!v || v.tipo !== "FACTURADA") return { error: "Solo se emite e-CF de facturas" };
   if (v.ecfEncf) return { error: "Esta factura ya tiene e-CF" };
-  const r = await emitirVenta(ventaId);
+  // Si ya hubo cobros (p. ej. una pro-forma que falló al emitirse), el e-CF refleja lo cobrado.
+  const conPagos = await prisma.pagoVenta.count({ where: { ventaId } });
+  const r = await emitirVenta(ventaId, conPagos ? { formas: await formasDesdePagos(ventaId) } : {});
   refrescar("venta", ventaId);
   return r;
+}
+
+// ── Facturas "Sin comprobante" (pro-forma) ────────────────────────────────────
+// Una factura hecha sin comprobante funciona como pro-forma: entra a CxC pero no
+// se reporta a la DGII. Cuando el cliente paga (o avisa que va a pagar) se le
+// emite el e-CF con el siguiente e-NCF de la secuencia y la fecha de ese día.
+
+type CobroCaja = { metodo: string; monto: number };
+
+async function emitirUnaProforma(ventaId: string, tipoNcf: TipoComprobanteProforma, cobroSinConfirmar?: CobroCaja) {
+  if (tipoNcf !== "B01" && tipoNcf !== "B02") return { error: "Tipo de comprobante no válido" };
+  const v = await prisma.venta.findUnique({
+    where: { id: ventaId },
+    select: { tipo: true, tipoNcf: true, ncf: true, ecfEncf: true, numero: true },
+  });
+  if (!v) return { error: "Factura no encontrada" };
+  if (!esProforma(v)) return { error: `${v.numero} ya tiene comprobante` };
+
+  // Validar antes de tocar nada (p. ej. E31 exige RNC del cliente): si falla, la factura queda igual.
+  const formas = await formasDesdePagos(ventaId, cobroSinConfirmar);
+  const pre = await documentoDesdeVenta(ventaId, { tipoNcf, formas });
+  if ("error" in pre) return { error: `${v.numero}: ${pre.error}` };
+
+  // Se marca el tipo solo si sigue sin comprobante (evita doble emisión con dos clics a la vez).
+  const marcada = await prisma.venta.updateMany({
+    where: { id: ventaId, tipoNcf: null, ncf: null, ecfEncf: null },
+    data: { tipoNcf, ecfError: null },
+  });
+  if (marcada.count === 0) return { error: `${v.numero} ya tiene comprobante` };
+
+  const r = await emitirVenta(ventaId, { formas });
+  if ("error" in r) return { error: `${v.numero}: ${r.error}` };
+  return r;
+}
+
+/** Emite el e-CF de una factura que se hizo "Sin comprobante". */
+export async function emitirComprobanteProforma(
+  ventaId: string,
+  tipoNcf: TipoComprobanteProforma,
+  /** Cobro que se va a registrar justo después (todavía no es un pago de la venta). */
+  cobroSinConfirmar?: CobroCaja,
+) {
+  if (!(await sesion())) return { error: "No autorizado" };
+  if (!ecfActivo()) return { error: "La facturación electrónica no está activa" };
+  const r = await emitirUnaProforma(ventaId, tipoNcf, cobroSinConfirmar);
+  refrescar("venta", ventaId);
+  revalidatePath("/contabilidad/cxc");
+  return r;
+}
+
+/** Igual que la anterior para varias facturas (al cobrar varias juntas). Devuelve el resultado de cada una. */
+export async function emitirComprobantesProforma(
+  items: { ventaId: string; tipoNcf: TipoComprobanteProforma; cobroSinConfirmar?: CobroCaja }[],
+) {
+  if (!(await sesion())) return { error: "No autorizado" };
+  if (!ecfActivo()) return { error: "La facturación electrónica no está activa" };
+  const resultados: { ventaId: string; encf?: string; error?: string }[] = [];
+  for (const it of items) {
+    const r = await emitirUnaProforma(it.ventaId, it.tipoNcf, it.cobroSinConfirmar);
+    resultados.push("error" in r ? { ventaId: it.ventaId, error: r.error } : { ventaId: it.ventaId, encf: r.encf });
+    refrescar("venta", it.ventaId);
+  }
+  revalidatePath("/contabilidad/cxc");
+  return { resultados };
 }
 
 export async function emitirEcfNotaCredito(ncId: string) {

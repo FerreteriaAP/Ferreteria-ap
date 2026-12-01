@@ -1,6 +1,6 @@
 # Estado del proyecto — Ferretería AP
 
-> Actualizado: 2026-11-20 (tarde). Leer esto al inicio de cada sesión.
+> Actualizado: 2026-12-01 (pro-formas); el resto, 2026-11-20. Leer esto al inicio de cada sesión.
 
 ---
 
@@ -201,6 +201,25 @@ ECF_API_KEY=              # la clave de [api] en C:\KRP_ECF\config\config.toml
 - El Excel se genera sin librerías (`src/lib/xlsx.ts`), porque el deploy del servidor no instala dependencias nuevas.
 
 ---
+
+## Facturas "Sin comprobante" = pro-forma (1 dic 2026)
+
+Acordado con el contador: una factura hecha **Sin comprobante** funciona como pro-forma. Entra a CxC, pero no se reporta a la DGII ni genera ITBIS hasta que se cobra.
+
+- **Dónde se emite el e-CF después:**
+  - en la página de la factura, con la tarjeta "Comprobante fiscal" → **Emitir comprobante**;
+  - al cobrar, con la casilla **Emitir comprobante** y el selector E32/E31. Está en tres sitios: el estado de cuenta del cliente, la planilla de CxC y el cobro CxC en caja.
+- **Cómo sale el e-CF:**
+  - lleva el siguiente e-NCF de la secuencia y la fecha de ese día;
+  - la forma de pago sale de lo cobrado; lo que falta va como crédito, con fecha límite nunca anterior a la de emisión;
+  - E31 se sugiere si el cliente tiene RNC.
+- **Validaciones:**
+  - antes de emitir (p. ej. E31 sin RNC): si fallan, la factura queda igual;
+  - en el estado de cuenta, si no se puede emitir, tampoco se registra el cobro.
+- **Código:**
+  - `src/lib/proforma.ts`;
+  - `emitirComprobanteProforma(s)` en `src/actions/ecf.ts`;
+  - `formasDesdePagos` en `src/lib/ecf-servicio.ts`.
 
 ## Pendientes
 

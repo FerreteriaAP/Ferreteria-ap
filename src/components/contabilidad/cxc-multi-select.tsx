@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { Fragment, useState, useTransition, useEffect } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { FileText, Printer, CheckCircle2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { hoyRD } from "@/lib/fechas";
+import { emitirComprobantesProforma } from "@/actions/ecf";
+import { ComprobanteProformaPicker, type EleccionComprobante } from "@/components/ventas/comprobante-proforma-picker";
 
 // Tipos 
 
@@ -23,6 +25,8 @@ interface Factura {
  fechaVencimiento: Date;
  fechaEmision: Date | null;
  ncf: string | null;
+ proforma: boolean; // factura "Sin comprobante": se le puede emitir el e-CF al cobrar
+ tipoSugerido: "B01" | "B02";
  estado: string;
  diasVencida: number;
  diasRestantes: number;
@@ -79,6 +83,7 @@ interface PagoExitoso {
  ref: string;
  facturas: { numero: string; monto: number }[];
  notas: string;
+ comprobantes: { numero: string; encf?: string; error?: string }[];
 }
 
 function ModalPlanillaPago({ facturas, grupos, onClose, onOk }: ModalProps) {
@@ -89,6 +94,10 @@ function ModalPlanillaPago({ facturas, grupos, onClose, onOk }: ModalProps) {
   const [notas, setNotas] = useState("");
   const [fecha, setFecha] = useState(() => hoyRD());
   const [pagoExitoso, setPagoExitoso] = useState<PagoExitoso | null>(null);
+  // Facturas sin comprobante: emitir el e-CF al cobrar (se marca factura por factura)
+  const [comprobantes, setComprobantes] = useState<Record<string, EleccionComprobante>>(
+    () => Object.fromEntries(facturas.filter(f => f.proforma).map(f => [f.id, { emitir: false, tipo: f.tipoSugerido }]))
+  );
 
   // Monto editable por factura (inicializa con el saldo completo)
   const [montos, setMontos] = useState<Record<string, string>>(
@@ -131,6 +140,17 @@ function ModalPlanillaPago({ facturas, grupos, onClose, onOk }: ModalProps) {
     start(async () => {
       const res = await pagarMultiplesCxC(pagos, metodo, fecha, referencia || undefined, notas || undefined);
       if ("error" in res && res.error) { setError(res.error); return; }
+
+      // Emitir los comprobantes marcados (el cobro ya quedó registrado)
+      const aEmitir = facturas.filter(f => f.proforma && f.ventaId && comprobantes[f.id]?.emitir);
+      let comprobantesRes: PagoExitoso["comprobantes"] = [];
+      if (aEmitir.length) {
+        const r = await emitirComprobantesProforma(aEmitir.map(f => ({ ventaId: f.ventaId!, tipoNcf: comprobantes[f.id].tipo })));
+        const numeroDe = (ventaId: string) => aEmitir.find(f => f.ventaId === ventaId)?.numero ?? ventaId;
+        comprobantesRes = "error" in r
+          ? aEmitir.map(f => ({ numero: f.numero, error: r.error }))
+          : r.resultados.map(x => ({ numero: numeroDe(x.ventaId), encf: x.encf, error: x.error }));
+      }
       setPagoExitoso({
         cliente: primerCliente,
         rnc: clienteRnc,
@@ -140,6 +160,7 @@ function ModalPlanillaPago({ facturas, grupos, onClose, onOk }: ModalProps) {
         ref: referencia,
         facturas: facturas.map(f => ({ numero: f.numero, monto: montoNum(f.id) })),
         notas,
+        comprobantes: comprobantesRes,
       });
     });
   };
@@ -169,6 +190,19 @@ function ModalPlanillaPago({ facturas, grupos, onClose, onOk }: ModalProps) {
        {pagoExitoso.facturas.length} factura{pagoExitoso.facturas.length !== 1 ? "s" : ""} · {pagoExitoso.cliente}
       </p>
      </div>
+     {pagoExitoso.comprobantes.length > 0 && (
+      <div className="w-full text-left space-y-1 rounded-lg border px-3 py-2">
+       <p className="text-xs font-semibold text-muted-foreground">Comprobantes emitidos</p>
+       {pagoExitoso.comprobantes.map(c => (
+        <p key={c.numero} className="text-xs">
+         <span className="font-mono">{c.numero}</span>{" → "}
+         {c.encf
+          ? <span className="font-mono font-bold">{c.encf}</span>
+          : <span className="text-destructive">no se emitió: {c.error}. Puedes emitirlo desde la factura.</span>}
+        </p>
+       ))}
+      </div>
+     )}
      <div className="flex flex-col gap-2 w-full">
       <a
        href={`/comprobante-cxc?${params.toString()}`}
@@ -220,7 +254,8 @@ function ModalPlanillaPago({ facturas, grupos, onClose, onOk }: ModalProps) {
                   const m = montoNum(f.id);
                   const esAbono = m > 0 && m < f.saldo - 0.01;
                   return (
-                    <tr key={f.id} className={i % 2 === 0 ? "bg-background" : "bg-muted/20"}>
+                    <Fragment key={f.id}>
+                    <tr className={i % 2 === 0 ? "bg-background" : "bg-muted/20"}>
                       <td className="px-3 py-2 font-mono text-xs font-medium whitespace-nowrap" style={{ color: "var(--accent-hex)" }}>
                         {f.numero}
                       </td>
@@ -261,6 +296,21 @@ function ModalPlanillaPago({ facturas, grupos, onClose, onOk }: ModalProps) {
                         </div>
                       </td>
                     </tr>
+                    {f.proforma && f.ventaId && comprobantes[f.id] && (
+                      <tr className={i % 2 === 0 ? "bg-background" : "bg-muted/20"}>
+                        <td colSpan={4} className="px-3 pb-2 pt-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-semibold" style={{ color: "#d97706" }}>Sin comprobante</span>
+                            <ComprobanteProformaPicker
+                              compacto
+                              value={comprobantes[f.id]}
+                              onChange={v => setComprobantes(prev => ({ ...prev, [f.id]: v }))}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
                 <tr className="bg-muted/40 border-t font-bold">
@@ -486,9 +536,13 @@ export function CxCMultiSelect({ grupos }: Props) {
  </div>
  {/* NCF — 116px */}
  <div className="w-[116px] shrink-0">
+ {f.proforma ? (
+ <span className="text-[11px] font-semibold" style={{ color: "#d97706" }}>Sin comprobante</span>
+ ) : (
  <span className="font-mono text-xs text-muted-foreground block truncate">
  {f.ncf ?? "—"}
  </span>
+ )}
  </div>
  {/* Referencia — 84px (CxC no aplica) */}
  <div className="w-[84px] shrink-0">

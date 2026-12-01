@@ -141,6 +141,9 @@ export async function documentoDesdeVenta(
     fechaLimite = venta.fechaVencimiento
       ? fechaRD(venta.fechaVencimiento)
       : sumarDiasRD(venta.diasCredito ?? 30);
+    // Una pro-forma que se emite tarde puede tener el vencimiento ya pasado:
+    // la fecha límite de pago nunca queda antes de la fecha de emisión.
+    if (fechaLimite < hoyRD()) fechaLimite = hoyRD();
   }
   let formas: { forma: string; monto: number }[] | undefined;
   if (opts.formas?.length) {
@@ -161,6 +164,44 @@ export async function documentoDesdeVenta(
       ...totales(lineas, total),
     },
   };
+}
+
+/**
+ * Formas de pago de una venta según lo cobrado hasta hoy: cada pago recibido por
+ * su método y lo que falta como crédito. Suma exactamente el total de la venta.
+ * Sirve para emitir el e-CF de una factura que se hizo "Sin comprobante" (pro-forma)
+ * y se emite cuando el cliente paga o avisa que va a pagar.
+ */
+export async function formasDesdePagos(
+  ventaId: string,
+  /** Cobro hecho en caja que todavía no se ha confirmado (aún no es un pago de la venta). */
+  cobroSinConfirmar?: { metodo: string; monto: number },
+): Promise<{ metodo: string; monto: number }[]> {
+  const venta = await prisma.venta.findUnique({
+    where: { id: ventaId },
+    select: { total: true, pagosRecibidos: { select: { metodo: true, monto: true } } },
+  });
+  if (!venta) return [];
+  const porMetodo = new Map<string, number>();
+  for (const p of venta.pagosRecibidos) {
+    const m = FORMA[p.metodo] ? p.metodo : "OTRAS";
+    porMetodo.set(m, (porMetodo.get(m) ?? 0) + cents(Number(p.monto)));
+  }
+  if (cobroSinConfirmar && cobroSinConfirmar.monto > 0) {
+    const m = FORMA[cobroSinConfirmar.metodo] ? cobroSinConfirmar.metodo : "OTRAS";
+    porMetodo.set(m, (porMetodo.get(m) ?? 0) + cents(cobroSinConfirmar.monto));
+  }
+  const total = cents(Number(venta.total));
+  let pagado = [...porMetodo.values()].reduce((s, x) => s + x, 0);
+  // Si por redondeo se cobró de más, se recorta del último método para que cuadre.
+  if (pagado > total) {
+    const ultimo = [...porMetodo.keys()].pop()!;
+    porMetodo.set(ultimo, porMetodo.get(ultimo)! - (pagado - total));
+    pagado = total;
+  }
+  const formas = [...porMetodo.entries()].filter(([, c]) => c > 0).map(([metodo, c]) => ({ metodo, monto: c / 100 }));
+  if (total - pagado > 0) formas.push({ metodo: "CREDITO", monto: (total - pagado) / 100 });
+  return formas;
 }
 
 // ── Documento desde una nota de crédito (tipo 34) ─────────────────────────────

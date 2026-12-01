@@ -4,6 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { pagarMultiplesCxC } from "@/actions/contabilidad";
 import { hoyRD } from "@/lib/fechas";
+import { emitirComprobanteProforma } from "@/actions/ecf";
+import { ComprobanteProformaPicker, type EleccionComprobante } from "@/components/ventas/comprobante-proforma-picker";
+import { avisarComprobante } from "@/components/ventas/aviso-comprobante";
+import type { TipoComprobanteProforma } from "@/lib/proforma";
 
 interface Props {
   cxcId:    string;
@@ -11,6 +15,9 @@ interface Props {
   numero:   string;
   saldo:    number;
   cliente:  string;
+  /** Factura "Sin comprobante": al cobrar se puede emitir el e-CF. */
+  proforma?: boolean;
+  tipoSugerido?: TipoComprobanteProforma;
 }
 
 const METODOS = [
@@ -23,7 +30,7 @@ const METODOS = [
 const fmt = (n: number) =>
   `RD$ ${n.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente }: Props) {
+export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente, proforma = false, tipoSugerido = "B02" }: Props) {
   const router    = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, start] = useTransition();
@@ -35,6 +42,8 @@ export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente }: Props) 
   const [referencia,setReferencia]= useState("");
   const [error,     setError]     = useState<string | null>(null);
   const [ok,        setOk]        = useState(false);
+  const [comprobante, setComprobante] = useState<EleccionComprobante>({ emitir: false, tipo: tipoSugerido });
+  const [encf,      setEncf]      = useState<string | null>(null);
 
   const montoNum = parseFloat(monto.replace(",", ".")) || 0;
 
@@ -45,6 +54,8 @@ export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente }: Props) 
     setReferencia("");
     setError(null);
     setOk(false);
+    setComprobante({ emitir: false, tipo: tipoSugerido });
+    setEncf(null);
     setOpen(true);
   }
 
@@ -59,13 +70,31 @@ export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente }: Props) 
 
     setError(null);
     start(async () => {
+      // Pro-forma: primero se emite el comprobante (con este cobro como forma de pago).
+      // Si no se puede emitir, no se registra el cobro, para no dejarlo a medias.
+      let emitido: string | null = encf; // si ya se emitió en un intento anterior, no se repite
+      if (proforma && ventaId && comprobante.emitir && !emitido) {
+        const r = await emitirComprobanteProforma(ventaId, comprobante.tipo, { metodo, monto: montoNum });
+        if ("error" in r && r.error) {
+          setError(`No se pudo emitir el comprobante: ${r.error}. El cobro no se registró; desmarca "Emitir comprobante" si quieres cobrar sin emitirlo.`);
+          return;
+        }
+        if ("encf" in r) {
+          emitido = r.encf;
+          setEncf(r.encf);
+          avisarComprobante(`${numero}: comprobante emitido ${r.encf}`);
+        }
+      }
       const res = await pagarMultiplesCxC(
         [{ cxcId, ventaId, monto: montoNum }],
         metodo,
         fecha,
         referencia || undefined,
       );
-      if ("error" in res && res.error) { setError(res.error); return; }
+      if ("error" in res && res.error) {
+        setError(emitido ? `El comprobante se emitió, pero el cobro no se registró: ${res.error}` : res.error);
+        return;
+      }
       setOk(true);
       setTimeout(() => {
         setOpen(false);
@@ -206,6 +235,17 @@ export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente }: Props) 
                 />
               </div>
 
+              {/* Comprobante fiscal (solo facturas sin comprobante) */}
+              {proforma && ventaId && !ok && !encf && (
+                <div className="rounded-lg border px-3 py-2.5 space-y-1.5" style={{ borderColor: "color-mix(in oklch, #f59e0b 40%, var(--border))" }}>
+                  <p className="text-xs font-semibold" style={{ color: "#d97706" }}>Factura sin comprobante (pro-forma)</p>
+                  <ComprobanteProformaPicker value={comprobante} onChange={setComprobante} />
+                  {comprobante.emitir && (
+                    <p className="text-xs text-muted-foreground">Se asigna el siguiente e-NCF con fecha de hoy y se reporta a la DGII.</p>
+                  )}
+                </div>
+              )}
+
               {/* Error */}
               {error && (
                 <p className="text-xs text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>
@@ -217,6 +257,9 @@ export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente }: Props) 
                   <span className="text-base">✓</span>
                   <p className="text-sm font-semibold">Cobro registrado correctamente</p>
                 </div>
+              )}
+              {encf && (
+                <p className="text-sm">Comprobante emitido: <span className="font-mono font-bold">{encf}</span></p>
               )}
             </div>
 
@@ -236,7 +279,7 @@ export function CobrarCxcBtn({ cxcId, ventaId, numero, saldo, cliente }: Props) 
                   className="flex-1 h-10 rounded-lg text-sm font-bold transition-all hover:brightness-110 disabled:opacity-40"
                   style={{ background: "var(--accent-hex)", color: "white" }}
                 >
-                  {isPending ? "Registrando…" : `Cobrar ${montoNum > 0 ? fmt(montoNum) : ""}`}
+                  {isPending ? (comprobante.emitir && !encf ? "Emitiendo comprobante…" : "Registrando…") : `Cobrar ${montoNum > 0 ? fmt(montoNum) : ""}`}
                 </button>
               </div>
             )}

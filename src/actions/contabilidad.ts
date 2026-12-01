@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { impuestosPagadosPorMes } from "@/lib/impuestos-auto";
 import { revalidatePath } from "next/cache";
 import { fechaInputRD } from "@/lib/fechas";
+import { ecfActivo } from "@/lib/ecf";
+import { esProforma, tipoSugerido } from "@/lib/proforma";
 
 // Helpers 
 
@@ -149,7 +151,7 @@ export async function getCxCPorCliente(opts: {
  where,
  include: {
  cliente: { select: { id: true, nombre: true, rnc: true } },
- venta: { select: { id: true, numero: true, fechaEmision: true, ncf: true } },
+ venta: { select: { id: true, numero: true, fechaEmision: true, ncf: true, tipo: true, tipoNcf: true, ecfEncf: true } },
  },
  orderBy: { fechaVencimiento: "asc" },
  });
@@ -168,6 +170,8 @@ export async function getCxCPorCliente(opts: {
  fechaVencimiento: Date;
  fechaEmision: Date | null;
  ncf: string | null;
+ proforma: boolean;
+ tipoSugerido: "B01" | "B02";
  estado: string;
  diasVencida: number;
  diasRestantes: number;
@@ -204,6 +208,8 @@ export async function getCxCPorCliente(opts: {
  fechaVencimiento: c.fechaVencimiento,
  fechaEmision: c.venta?.fechaEmision ?? null,
  ncf: c.ncf ?? c.venta?.ncf ?? null,
+ proforma: ecfActivo() && !!c.venta && esProforma(c.venta),
+ tipoSugerido: tipoSugerido(c.cliente.rnc),
  estado: c.estado,
  diasVencida: dias,
  diasRestantes,
@@ -730,6 +736,8 @@ export async function getEstadoCuenta(clienteId: string, incluirPagadas = false)
  createdAt: true,
  ncf: true,
  tipoNcf: true,
+ tipo: true,
+ ecfEncf: true,
  pagosRecibidos: { select: { metodo: true, monto: true, referencia: true }, where: { metodo: "NC" } },
  },
  },
@@ -778,6 +786,9 @@ export async function getEstadoCuenta(clienteId: string, incluirPagadas = false)
  numero: c.venta?.numero ?? c.referencia ?? c.id,
  ncf: c.ncf ?? c.venta?.ncf ?? null,
  tipoNcf: c.venta?.tipoNcf ?? null,
+ // Factura "Sin comprobante" (pro-forma): al cobrarla se le puede emitir el e-CF
+ proforma: ecfActivo() && !!c.venta && esProforma(c.venta),
+ tipoSugerido: tipoSugerido(cliente.rnc),
  fechaFactura: c.venta?.createdAt ?? c.fechaEmision,
  fechaEmision: c.fechaEmision,
  fechaVencimiento: c.fechaVencimiento,

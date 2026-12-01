@@ -27,6 +27,8 @@ import {
  Printer,
 } from "lucide-react";
 import { hoyRD, sumarDiasRD } from "@/lib/fechas";
+import { emitirComprobantesProforma } from "@/actions/ecf";
+import { ComprobanteProformaPicker, type EleccionComprobante } from "@/components/ventas/comprobante-proforma-picker";
 
 // Tipos
 
@@ -687,9 +689,11 @@ interface CxCResultado {
  saldo: number;
  fechaVencimiento: Date | string;
  estado: string;
- venta: { numero: string } | null;
+ venta: { id: string; numero: string } | null;
  referencia?: string | null;
  cliente: { nombre: string; rnc: string | null };
+ proforma?: boolean; // factura "Sin comprobante": se le puede emitir el e-CF al cobrar
+ tipoSugerido?: "B01" | "B02";
 }
 
 const METODOS_COBRO_CXC = [
@@ -703,6 +707,7 @@ interface LineaCobro {
  cxcId: string;
  monto: string;
  cxc: CxCResultado;
+ comprobante?: EleccionComprobante; // solo pro-formas
 }
 
 function CobroCxCModal({ turnoId, onClose, onOk }: {
@@ -732,6 +737,7 @@ function CobroCxCModal({ turnoId, onClose, onOk }: {
  // Estado de éxito (para mostrar botón imprimir comprobante)
  const [cobroExitoso, setCobroExitoso] = useState<{
   movimientoId: string | null; cliente: string;
+  comprobantes?: { numero: string; encf?: string; error?: string }[];
  } | null>(null);
 
  // Si el router.refresh() de Next.js desmontó el modal antes de que se mostrara la pantalla
@@ -797,7 +803,10 @@ function CobroCxCModal({ turnoId, onClose, onOk }: {
 
  const agregarCxC = (c: CxCResultado) => {
   if (idsEnLista.has(c.id)) return;
-  setLineas(prev => [...prev, { cxcId: c.id, monto: c.saldo.toFixed(2), cxc: c }]);
+  setLineas(prev => [...prev, {
+   cxcId: c.id, monto: c.saldo.toFixed(2), cxc: c,
+   ...(c.proforma ? { comprobante: { emitir: false, tipo: c.tipoSugerido ?? "B02" } } : {}),
+  }]);
   setResultados([]);
   setQuery("");
   setError(null);
@@ -839,6 +848,7 @@ function CobroCxCModal({ turnoId, onClose, onOk }: {
   });
  };
  const setMontoLinea = (cxcId: string, val: string) => setLineas(prev => prev.map(l => l.cxcId === cxcId ? { ...l, monto: val } : l));
+ const setComprobanteLinea = (cxcId: string, v: EleccionComprobante) => setLineas(prev => prev.map(l => l.cxcId === cxcId ? { ...l, comprobante: v } : l));
 
  const cancelarNC = () => { setNcSeleccionada(null); setMontoNC(""); setNcNumero(""); setNcError(null); };
 
@@ -876,11 +886,27 @@ function CobroCxCModal({ turnoId, onClose, onOk }: {
    });
    if ("error" in res && res.error) { setError(res.error); return; }
    const ids = (res as { ok: true; movimientoIds: string[] }).movimientoIds ?? [];
+
    // Guardar en sessionStorage para sobrevivir al router.refresh() automático de Next.js
    if (ids[0]) {
     try { sessionStorage.setItem("ultimo-recibo-cobro", ids[0]); } catch { /* ignore */ }
    }
-   setCobroExitoso({ movimientoId: ids[0] ?? null, cliente: clienteNombre });
+   // Pro-formas marcadas: emitir el comprobante. El cobro de caja queda pendiente de
+   // confirmar, así que se le pasa lo cobrado para que el e-CF salga con la forma de pago real.
+   const aEmitir = lineas.filter(l => l.cxc.proforma && l.cxc.venta && l.comprobante?.emitir);
+   let comprobantes: { numero: string; encf?: string; error?: string }[] = [];
+   if (aEmitir.length) {
+    const r = await emitirComprobantesProforma(aEmitir.map(l => ({
+     ventaId: l.cxc.venta!.id,
+     tipoNcf: l.comprobante!.tipo,
+     cobroSinConfirmar: { metodo, monto: Math.max(0, (parseFloat(l.monto) || 0) - (ncPorLinea[l.cxcId] ?? 0)) },
+    })));
+    const numeroDe = (ventaId: string) => aEmitir.find(l => l.cxc.venta!.id === ventaId)?.cxc.venta!.numero ?? ventaId;
+    comprobantes = "error" in r
+     ? aEmitir.map(l => ({ numero: l.cxc.venta!.numero, error: r.error }))
+     : r.resultados.map(x => ({ numero: numeroDe(x.ventaId), encf: x.encf, error: x.error }));
+   }
+   setCobroExitoso({ movimientoId: ids[0] ?? null, cliente: clienteNombre, comprobantes });
   });
  };
 
@@ -894,6 +920,19 @@ function CobroCxCModal({ turnoId, onClose, onOk }: {
       <p className="text-sm text-muted-foreground">Cobro registrado exitosamente</p>
       <p className="text-base font-bold mt-1">{cobroExitoso.cliente}</p>
      </div>
+     {!!cobroExitoso.comprobantes?.length && (
+      <div className="w-full text-left space-y-1 rounded-lg border px-3 py-2">
+       <p className="text-xs font-semibold text-muted-foreground">Comprobantes emitidos</p>
+       {cobroExitoso.comprobantes.map(c => (
+        <p key={c.numero} className="text-xs">
+         <span className="font-mono">{c.numero}</span>{" → "}
+         {c.encf
+          ? <span className="font-mono font-bold">{c.encf}</span>
+          : <span className="text-destructive">no se emitió: {c.error}. Se puede emitir desde la factura.</span>}
+        </p>
+       ))}
+      </div>
+     )}
      <div className="flex flex-col gap-2 w-full">
       {cobroExitoso.movimientoId ? (
        <a
@@ -1037,6 +1076,12 @@ function CobroCxCModal({ turnoId, onClose, onOk }: {
           <p className="text-[10px] mt-0.5" style={{ color: "#a855f7" }}>
            NC cubre: {fmtMoney(ncEstaLinea)}{cubierta ? " — Cubierta" : ` → Efectivo: ${fmtMoney(efectivo)}`}
           </p>
+         )}
+         {l.cxc.proforma && l.comprobante && (
+          <div className="mt-1 space-y-0.5">
+           <p className="text-[10px] font-semibold" style={{ color: "#d97706" }}>Sin comprobante</p>
+           <ComprobanteProformaPicker compacto value={l.comprobante} onChange={v => setComprobanteLinea(l.cxcId, v)} />
+          </div>
          )}
         </div>
         <input type="number" min="0.01" step="0.01" max={l.cxc.saldo} value={l.monto}

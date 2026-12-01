@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { generarNumero } from "@/lib/numeracion";
 import { fechaInputRD } from "@/lib/fechas";
 import { ecfActivo } from "@/lib/ecf";
+import { esProforma, tipoSugerido } from "@/lib/proforma";
 import { normalizarFiscal, type FiscalInput } from "@/lib/dgii";
 import { documentoDesdeVenta, emitirVenta } from "@/lib/ecf-servicio";
 
@@ -1165,12 +1166,17 @@ export async function buscarCxCPorFactura(q: string) {
  saldo: true,
  fechaVencimiento: true,
  estado: true,
- venta: { select: { numero: true } },
+ venta: { select: { id: true, numero: true, tipo: true, tipoNcf: true, ncf: true, ecfEncf: true } },
  cliente: { select: { nombre: true, rnc: true } },
  },
  orderBy: { fechaVencimiento: "asc" },
  take: 10,
- });
+ }).then(rs => rs.map(c => ({
+ ...c,
+ // Factura "Sin comprobante" (pro-forma): al cobrarla se le puede emitir el e-CF
+ proforma: ecfActivo() && !!c.venta && esProforma(c.venta),
+ tipoSugerido: tipoSugerido(c.cliente.rnc),
+ })));
 }
 
 // Empleados activos (para el selector de préstamos) 

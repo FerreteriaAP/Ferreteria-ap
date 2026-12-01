@@ -442,7 +442,7 @@ export function AvanzarVentaButtons({
           {ecfActivo ? (
             <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>
               {tipoNcf === "SIN"
-                ? "Se factura sin comprobante fiscal: no se reporta a la DGII."
+                ? "Se factura sin comprobante (pro-forma): no se reporta a la DGII. El comprobante se puede emitir después, al cobrar."
                 : "El e-NCF se asigna automáticamente y se reporta a la DGII al confirmar."}
             </p>
           ) : (
