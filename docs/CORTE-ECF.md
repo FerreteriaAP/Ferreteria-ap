@@ -1,5 +1,15 @@
 # Plan de corte: facturación electrónica (e-CF) en producción
 
+> ✅ **Corte realizado el 2026-11-30.** Primera factura real: **E320000000001** (FAC/2026/2126), aceptada por la DGII. El e-CF está activo en producción (`ECF_ACTIVO=true`); las URLs de `fe.ferreteriaap.com` están registradas en la OFV y el conector está en ambiente de producción.
+>
+> Pendiente después del corte:
+> - Activar la seguridad del receptor (`exigir_token`, `exigir_firma_valida`) cuando llegue el primer e-CF de un suplidor y se vea que funciona.
+> - Dar de baja GTI. Isai nunca lo usó para facturar.
+>
+> Notas del corte:
+> - El conector guarda prueba y producción en la misma tabla con e-NCF único. Se borraron los 6 documentos de prueba (backup en `C:\KRP_ECF\datos\respaldos\`). Si se vuelve a probar en ambiente test, no usar números que choquen con producción.
+> - Backup de la base antes del corte: `C:\backup-antes-ecf-20261130.dump`.
+
 > Acordado con Isai el 2026-11-24. Arranque previsto: **1 de diciembre de 2026** (corte el domingo 30 de noviembre por la tarde o noche).
 > Rama: `feat/ecf-krp`. Detalles técnicos en `docs/ESTADO.md` y en `CORTE.md` / `INSTALACION.md` del paquete del conector KRP.
 
