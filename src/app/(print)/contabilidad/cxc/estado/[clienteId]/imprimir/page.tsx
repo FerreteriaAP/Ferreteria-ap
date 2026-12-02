@@ -3,6 +3,21 @@ import { getEstadoCuenta } from "@/actions/contabilidad";
 import { PrintLogo } from "@/components/print/logo";
 import { PrintCloseButtons } from "@/components/contabilidad/print-close-buttons";
 import { EMPRESA } from "@/lib/empresa";
+import { prisma } from "@/lib/prisma";
+import { hoyRD } from "@/lib/fechas";
+
+/**
+ * Título de la pestaña = nombre que propone el navegador al "Guardar como PDF".
+ * Sin puntos ni barras (p. ej. "R. Lopez"): la Mac toma lo que va después de un punto
+ * como extensión y el archivo no queda como .pdf.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ clienteId: string }> }) {
+  const { clienteId } = await params;
+  const c = await prisma.contacto.findUnique({ where: { id: clienteId }, select: { nombre: true } });
+  const nombre = (c?.nombre ?? "Cliente").replace(/[./\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  const [a, m, d] = hoyRD().split("-");
+  return { title: `Estado de cuenta - ${nombre} - ${d}-${m}-${a}` };
+}
 
 interface Props {
   params: Promise<{ clienteId: string }>;
