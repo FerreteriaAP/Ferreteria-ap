@@ -4,8 +4,16 @@ import { marcarOrdenEnviadaAlImprimir } from "@/actions/ordenes-compra";
 import { PrintButtons } from "@/components/nominas/print-buttons";
 import { PrintLogo } from "@/components/print/logo";
 import { EMPRESA } from "@/lib/empresa";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 
 interface PageProps { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: PageProps) {
+  const { id } = await params;
+  const oc = await getOrdenCompra(id);
+  if (!oc) return {};
+  return { title: tituloImpresion(oc.numero, oc.suplidor?.nombre, fechaTitulo(oc.fechaEmision ?? oc.createdAt)) };
+}
 
 const fmt = (n: number | null | undefined) =>
   n == null ? "0.00" : Number(n).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

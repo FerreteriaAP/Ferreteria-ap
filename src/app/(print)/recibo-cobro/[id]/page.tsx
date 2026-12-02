@@ -5,9 +5,20 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { EMPRESA } from "@/lib/empresa";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 import { PrintBtn } from "@/components/caja/print-btn";
 
 interface PageProps { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: PageProps) {
+  const { id } = await params;
+  const mov = await prisma.movimientoCaja.findUnique({ where: { id }, select: { fecha: true, cxcId: true } });
+  if (!mov) return {};
+  const cxc = mov.cxcId
+    ? await prisma.cuentaPorCobrar.findUnique({ where: { id: mov.cxcId }, select: { referencia: true, venta: { select: { numero: true } }, cliente: { select: { nombre: true } } } })
+    : null;
+  return { title: tituloImpresion("Recibo de cobro", cxc?.venta?.numero ?? cxc?.referencia, cxc?.cliente?.nombre, fechaTitulo(mov.fecha)) };
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const fmtN = (n: any) => {

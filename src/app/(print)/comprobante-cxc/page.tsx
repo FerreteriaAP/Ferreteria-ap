@@ -6,6 +6,7 @@
  *   ref, facturas (FAC/2026/0001:500.00,...), notas
  */
 import { EMPRESA } from "@/lib/empresa";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 import { PrintBtn } from "@/components/caja/print-btn";
 
 interface PageProps {
@@ -32,6 +33,11 @@ const fmtN = (n: number) => {
   const [ent, dec] = n.toFixed(2).split(".");
   return ent.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + dec;
 };
+
+export async function generateMetadata({ searchParams }: PageProps) {
+  const sp = await searchParams;
+  return { title: tituloImpresion("Comprobante de pago", sp.cliente, fechaTitulo(sp.fecha ?? new Date())) };
+}
 
 export default async function ComprobanteCxC({ searchParams }: PageProps) {
   const sp = await searchParams;

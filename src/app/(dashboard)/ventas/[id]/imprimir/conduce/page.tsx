@@ -3,10 +3,22 @@ import { getVenta } from "@/actions/ventas";
 import { PrintButtons } from "@/components/nominas/print-buttons";
 import { PrintLogo } from "@/components/print/logo";
 import { EMPRESA } from "@/lib/empresa";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 
 interface PageProps {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ conduceId?: string }>;
+}
+
+export async function generateMetadata({ params, searchParams }: PageProps) {
+  const { id } = await params;
+  const { conduceId } = await searchParams;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const v = (await getVenta(id)) as any;
+  if (!v) return {};
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const c = (conduceId ? (v.conduces ?? []).find((x: any) => x.id === conduceId) : null) ?? v.conduces?.[0];
+  return { title: tituloImpresion(c?.numero ?? v.numero, v.cliente?.nombre, fechaTitulo(v.fechaEmision)) };
 }
 
 export default async function ImprimirConducePage({ params, searchParams }: PageProps) {

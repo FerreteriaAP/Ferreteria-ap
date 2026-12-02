@@ -3,6 +3,7 @@ import { getNomina } from "@/actions/nominas";
 import { PrintButtons } from "@/components/nominas/print-buttons";
 import { PrintLogo } from "@/components/print/logo";
 import { EMPRESA } from "@/lib/empresa";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 
 interface PageProps {
  params: Promise<{ id: string }>;
@@ -21,6 +22,14 @@ const fmtNum = (n: number) => {
  const [ent, dec] = fixed.split(".");
  return ent.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + dec;
 };
+
+export async function generateMetadata({ params }: PageProps) {
+ const { id } = await params;
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ const nomina = (await getNomina(id)) as any;
+ if (!nomina) return {};
+ return { title: tituloImpresion(nomina.numero, "Volantes de pago", fechaTitulo(nomina.fechaPago ?? nomina.createdAt)) };
+}
 
 export default async function ImprimirNominaPage({ params }: PageProps) {
  const { id } = await params;

@@ -3,8 +3,17 @@ import { getVenta } from "@/actions/ventas";
 import { PrintButtons } from "@/components/nominas/print-buttons";
 import { PrintLogo } from "@/components/print/logo";
 import { EMPRESA, CREDITO_LABEL } from "@/lib/empresa";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 
 interface PageProps { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: PageProps) {
+  const { id } = await params;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const v = (await getVenta(id)) as any;
+  if (!v) return {};
+  return { title: tituloImpresion(v.numeroCotizacion ?? v.numero, v.cliente?.nombre, fechaTitulo(v.fechaEmision)) };
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const fmtN = (n: any) => {

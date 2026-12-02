@@ -5,10 +5,19 @@
 import { notFound } from "next/navigation";
 import { getNotaCredito } from "@/actions/nota-credito";
 import { EMPRESA } from "@/lib/empresa";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 import { PrintBtn } from "@/components/caja/print-btn";
 import { EcfRepresentacion, tituloEcf } from "@/components/print/ecf-representacion";
 
 interface PageProps { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: PageProps) {
+  const { id } = await params;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const nc = (await getNotaCredito(id)) as any;
+  if (!nc) return {};
+  return { title: tituloImpresion(nc.numero, nc.cliente?.nombre, fechaTitulo(nc.createdAt)) };
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const fmtN = (n: any) => {

@@ -5,9 +5,19 @@ import { PrintLogo } from "@/components/print/logo";
 import { EMPRESA, getBancosEmpresa, CREDITO_LABEL, NCF_LABEL } from "@/lib/empresa";
 import { EcfRepresentacion, fechaEcf, tituloEcf } from "@/components/print/ecf-representacion";
 import { fechaRD } from "@/lib/fechas";
+import { fechaTitulo, tituloImpresion } from "@/lib/titulo-impresion";
 import { asegurarCodigoFactura } from "@/lib/codigo-factura";
 
 interface PageProps { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: PageProps) {
+  const { id } = await params;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const v = (await getVenta(id)) as any;
+  if (!v) return {};
+  const f = fechaEcf(v);
+  return { title: tituloImpresion(v.numero, v.cliente?.nombre, f ? f.ymd.split("-").reverse().join("-") : fechaTitulo(v.fechaEmision)) };
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const fmtN = (n: any) => {
