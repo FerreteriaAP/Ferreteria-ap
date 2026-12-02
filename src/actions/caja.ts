@@ -7,6 +7,7 @@ import { generarNumero } from "@/lib/numeracion";
 import { fechaInputRD } from "@/lib/fechas";
 import { ecfActivo } from "@/lib/ecf";
 import { esProforma, tipoSugerido } from "@/lib/proforma";
+import { generarCodigoFactura } from "@/lib/codigo-factura";
 import { normalizarFiscal, type FiscalInput } from "@/lib/dgii";
 import { documentoDesdeVenta, emitirVenta } from "@/lib/ecf-servicio";
 
@@ -28,12 +29,6 @@ async function siguienteNumeroFactura(): Promise<string> {
   return generarNumero("FACTURA", "FAC");
 }
 
-/** Genera un código de seguridad único en formato XXXX-XXXX (letras mayúsculas + dígitos) */
-function generarCodigoSeguridad(): string {
-  const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin O/0/I/1 para evitar confusiones
-  const bloque = () => Array.from({ length: 4 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
-  return `${bloque()}-${bloque()}`;
-}
 
 // Turno abierto (cualquier usuario) 
 // La cajera abre el turno; vendedores y admin operan sobre el mismo turno abierto.
@@ -328,7 +323,7 @@ export async function procesarPagoCaja(
 
  // Número de factura y código de seguridad anti-fraude
  const numFactura = await siguienteNumeroFactura();
- const codigoSeguridad = generarCodigoSeguridad();
+ const codigoSeguridad = await generarCodigoFactura();
 
  // Fecha de vencimiento para crédito
  // Prioridad: (1) fecha enviada por caja, (2) días en condición de crédito de la venta, (3) 30 días por defecto

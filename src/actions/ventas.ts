@@ -10,6 +10,7 @@ import { generarNumero } from "@/lib/numeracion";
 import { fechaInputRD } from "@/lib/fechas";
 import { ecfActivo } from "@/lib/ecf";
 import { documentoDesdeVenta, emitirVenta } from "@/lib/ecf-servicio";
+import { generarCodigoFactura } from "@/lib/codigo-factura";
 
 // Types 
 
@@ -820,6 +821,8 @@ export async function facturarVenta(ventaId: string, data: {
  }
 
  const numero = await siguienteNumero("FACTURA");
+ // Código de factura (para notas de crédito en caja); el PDV ya lo genera al cobrar
+ const codigoSeguridad = venta.codigoSeguridad ?? await generarCodigoFactura();
 
  await prisma.$transaction(async (tx) => {
  await tx.venta.update({
@@ -827,6 +830,7 @@ export async function facturarVenta(ventaId: string, data: {
  data: {
  tipo: "FACTURADA",
  numero,
+ codigoSeguridad,
  ncf: data.ncf || null,
  tipoNcf: data.tipoNcf as TipoComprobante || null,
  },
