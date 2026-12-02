@@ -17,6 +17,19 @@ export interface DatosEcfImpresion {
   ecfQrUrl: string | null;
 }
 
+/**
+ * Fecha de emisión del e-CF a partir de ecfFechaFirma ("DD-MM-AAAA HH:MM:SS").
+ * Es la fecha que se reportó a la DGII; si la factura se hizo antes y el comprobante
+ * se emitió después (pro-forma), la impresión debe mostrar esta. Solo para imprimir:
+ * la fecha de la venta en el sistema no cambia.
+ */
+export function fechaEcf(d: Pick<DatosEcfImpresion, "ecfEncf" | "ecfFechaFirma">): { fecha: string; hora: string; ymd: string } | null {
+  if (!d.ecfEncf || !d.ecfFechaFirma) return null;
+  const m = d.ecfFechaFirma.match(/^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  if (!m) return null;
+  return { fecha: `${m[1]}/${m[2]}/${m[3]}`, hora: m[4] ? `${m[4]}:${m[5]}` : "", ymd: `${m[3]}-${m[2]}-${m[1]}` };
+}
+
 /** Título del documento en palabras ("Factura de Consumo Electrónica"). */
 export function tituloEcf(d: Pick<DatosEcfImpresion, "ecfTipo" | "ecfEncf">): string | null {
   if (!d.ecfEncf || !d.ecfTipo) return null;

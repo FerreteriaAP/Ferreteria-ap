@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { getVenta } from "@/actions/ventas";
 import { EMPRESA, CREDITO_LABEL, NCF_LABEL } from "@/lib/empresa";
 import { AutoPrint } from "@/components/caja/auto-print";
-import { EcfRepresentacion, tituloEcf } from "@/components/print/ecf-representacion";
+import { EcfRepresentacion, fechaEcf, tituloEcf } from "@/components/print/ecf-representacion";
 
 interface PageProps { params: Promise<{ id: string }> }
 
@@ -29,10 +29,15 @@ export default async function ReciboVentaPDV({ params }: PageProps) {
   const v = (await getVenta(id)) as any;
   if (!v || v.tipo !== "FACTURADA") notFound();
 
-  const fecha = new Date(v.fechaEmision ?? new Date()).toLocaleString("es-DO", {
-    day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  // Con e-CF se imprime la fecha en que se emitió el comprobante (la reportada a la DGII).
+  // Solo cambia lo impreso: la fecha de la venta en el sistema queda igual.
+  const ecfF = fechaEcf(v);
+  const fecha = ecfF
+    ? `${ecfF.fecha}${ecfF.hora ? ` ${ecfF.hora}` : ""}`
+    : new Date(v.fechaEmision ?? new Date()).toLocaleString("es-DO", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit",
+      });
 
   // Cajero = usuario que abrió el turno (no el vendedor)
   const cajeroNombre = v.turno?.usuario

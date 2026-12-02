@@ -3,7 +3,8 @@ import { getVenta } from "@/actions/ventas";
 import { PrintButtons } from "@/components/nominas/print-buttons";
 import { PrintLogo } from "@/components/print/logo";
 import { EMPRESA, getBancosEmpresa, CREDITO_LABEL, NCF_LABEL } from "@/lib/empresa";
-import { EcfRepresentacion, tituloEcf } from "@/components/print/ecf-representacion";
+import { EcfRepresentacion, fechaEcf, tituloEcf } from "@/components/print/ecf-representacion";
+import { fechaRD } from "@/lib/fechas";
 import { asegurarCodigoFactura } from "@/lib/codigo-factura";
 
 interface PageProps { params: Promise<{ id: string }> }
@@ -27,9 +28,14 @@ export default async function ImprimirFacturaPage({ params }: PageProps) {
   // Facturas viejas hechas desde Ventas no tienen código: se le asigna al imprimir.
   const codigoFactura = v.codigoSeguridad ?? await asegurarCodigoFactura(v.id);
 
-  const fecha = new Date(v.fechaEmision).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" });
-  const vence = v.fechaVencimiento
-    ? new Date(v.fechaVencimiento).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" })
+  // Con e-CF se imprime la fecha en que se emitió el comprobante (la reportada a la DGII).
+  // Solo cambia lo impreso: la fecha de la venta en el sistema queda igual.
+  const ecfF = fechaEcf(v);
+  const fecha = ecfF?.fecha ?? new Date(v.fechaEmision).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" });
+  // El vencimiento impreso no puede quedar antes de la fecha del e-CF (igual que en el e-CF).
+  const venceYmd = v.fechaVencimiento ? fechaRD(new Date(v.fechaVencimiento)) : null;
+  const vence = venceYmd
+    ? (ecfF && venceYmd < ecfF.ymd ? ecfF.fecha : venceYmd.split("-").reverse().join("/"))
     : null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tieneDesc = v.detalles.some((d: any) => Number(d.descuento) > 0);
