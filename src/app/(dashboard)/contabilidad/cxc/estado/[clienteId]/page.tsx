@@ -70,7 +70,16 @@ export default async function EstadoCuentaPage({ params, searchParams }: Props) 
           >
             {incluirPagadas ? "Ver solo pendientes" : "Incluir pagadas"}
           </Link>
-          <PdfButton href={`/contabilidad/cxc/estado/${clienteId}/imprimir${incluirPagadas ? "?todas=1" : ""}`} />
+          <PdfButton
+            href={`/contabilidad/cxc/estado/${clienteId}/imprimir${incluirPagadas ? "?todas=1" : ""}`}
+            label="Descargar Estado"
+          />
+          {facturas.some((f) => f.ventaId) && (
+            <PdfButton
+              href={`/contabilidad/cxc/estado/${clienteId}/facturas${incluirPagadas ? "?todas=1" : ""}`}
+              label="Descargar Pro-Formas"
+            />
+          )}
         </div>
       </div>
 
