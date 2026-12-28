@@ -1,10 +1,16 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { authConfig } from "./auth.config";
 import { verifyDeviceToken } from "./device-token";
+import { anotarExito, anotarFallo, bloqueado, ipDe } from "./login-limit";
+
+/** Demasiados intentos: el formulario lo muestra con su propio mensaje (res.code === "bloqueado"). */
+class DemasiadosIntentos extends CredentialsSignin {
+ code = "bloqueado";
+}
 
 const loginSchema = z.object({
  email: z.string().email(),
@@ -21,20 +27,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
  email: { label: "Email", type: "email" },
  password: { label: "Contraseña", type: "password" },
  },
- async authorize(credentials) {
+ async authorize(credentials, request) {
  const parsed = loginSchema.safeParse(credentials);
  if (!parsed.success) return null;
 
- const { email, password } = parsed.data;
+ const { password } = parsed.data;
+ const email = parsed.data.email.trim().toLowerCase();
+ const ip = ipDe(request);
+ if (bloqueado(email, ip)) throw new DemasiadosIntentos();
 
  const usuario = await prisma.usuario.findUnique({
- where: { email },
+ where: { email: parsed.data.email },
  });
 
- if (!usuario || !usuario.password || !usuario.activo) return null;
+ if (!usuario || !usuario.password || !usuario.activo) { anotarFallo(email, ip); return null; }
 
  const passwordOk = await bcrypt.compare(password, usuario.password);
- if (!passwordOk) return null;
+ if (!passwordOk) { anotarFallo(email, ip); return null; }
+ anotarExito(email, ip);
 
  return {
  id: usuario.id,

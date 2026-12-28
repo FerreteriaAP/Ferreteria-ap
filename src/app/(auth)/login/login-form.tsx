@@ -63,7 +63,7 @@ export function LoginForm() {
  });
 
  if (res?.error) {
- setError("Email o contraseña incorrectos");
+ setError(res.code === "bloqueado" ? "Demasiados intentos fallidos. Espera unos minutos y vuelve a intentarlo." : "Email o contraseña incorrectos");
  setLoading(false);
  return;
  }
